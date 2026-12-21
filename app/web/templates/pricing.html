@@ -1,0 +1,75 @@
+{% extends 'catalog_base.html' %}
+{% block title %}Ціна продовження{% endblock %}
+{% block content %}
+  <a class="back-link" href="{{ url_for('profile_page') }}">До профілю</a>
+  <h1>Ціна продовження</h1>
+  <p><a href="{{ url_for('pricing_scenarios') }}">Перевірити моделі на сценаріях</a></p>
+
+  {% if changed %}
+    <p class="form-error" role="alert">Умови пропозиції змінилися. Переглянь поточний розрахунок.</p>
+  {% endif %}
+
+  {% if quote %}
+    {% set cost = quote.breakdown %}
+    {% set usage = quote.usage %}
+    <section class="pricing-card" aria-labelledby="price-heading">
+      <h2 id="price-heading">{{ tier_labels[quote.tier] }} · 30 днів</h2>
+      <p class="price-amount">{{ money(cost.price_minor) }}</p>
+      <p>Базова ціна {{ money(quote.base_minor) }} · Коефіцієнт {{ decimal_text(cost.coefficient, 4) }}</p>
+      <p>Поточний період від {{ utc_date(quote.period_start) }} до {{ utc_date(quote.period_end) }} UTC.</p>
+      {% if demo_plans %}
+        <form method="post" action="{{ url_for('renew') }}">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+          <input type="hidden" name="tier" value="{{ quote.tier }}">
+          <input type="hidden" name="period_end" value="{{ quote.period_end }}">
+          <input type="hidden" name="price_minor" value="{{ cost.price_minor }}">
+          <button class="search-button" type="submit">Підтвердити тестове продовження</button>
+        </form>
+        <p>Підтвердження збереже розрахунок і додасть 30 днів до підписки без списання коштів.</p>
+      {% endif %}
+    </section>
+
+    {% if cost.engagement is none %}
+      <p>У поточному періоді ще немає переглядів. Система зберігає попередній коефіцієнт. Для першого періоду він дорівнює 1.</p>
+    {% else %}
+      <section class="pricing-details" aria-labelledby="price-inputs">
+        <h2 id="price-inputs">Які дані вплинули на ціну</h2>
+        <dl class="video-facts">
+          <div><dt>Час відтворення</dt><dd>{{ decimal_text(usage.watch_hours * 60) }} хв</dd></div>
+          <div><dt>Сеанси перегляду</dt><dd>{{ usage.sessions }}</dd></div>
+          <div><dt>Середній бітрейт відео</dt><dd>{{ decimal_text(usage.bitrate_kbps, 1) }} кбіт/с</dd></div>
+          <div><dt>Частка буферизації</dt><dd>{{ decimal_text(usage.buffering_fraction * 100) }} %</dd></div>
+          <div><dt>Частка преміум-перегляду</dt><dd>{{ decimal_text(usage.premium_fraction * 100) }} %</dd></div>
+        </dl>
+        <ol class="price-steps">
+          <li>Метрики формують індекс залученості {{ decimal_text(cost.engagement, 4) }}. Бітрейт і буферизація дають оцінку якості {{ decimal_text(cost.quality, 4) }}.</li>
+          <li>Індекс дає початковий коефіцієнт {{ decimal_text(cost.raw_coefficient, 4) }}. Компенсація за буферизацію {{ decimal_text(cost.compensation * 100) }} % дає цільовий коефіцієнт {{ decimal_text(cost.target_coefficient, 4) }}.</li>
+          <li>Попередній коефіцієнт {{ decimal_text(cost.previous_coefficient, 4) }} згладжує зміну. Після обмеження кроку коефіцієнт становить {{ decimal_text(cost.coefficient, 4) }}.</li>
+        </ol>
+      </section>
+    {% endif %}
+  {% elif result.reason == 'next_period_booked' %}
+    <p>Наступні 30 днів уже оформлено. Новий розрахунок стане доступним після початку цього періоду.</p>
+  {% else %}
+    <p>Розрахунок продовження доступний для активної базової або преміум-підписки.</p>
+  {% endif %}
+
+  {% if result.recent_renewals %}
+    <section class="pricing-details" aria-labelledby="saved-prices">
+      <h2 id="saved-prices">Підтверджені тестові продовження</h2>
+      <div class="history-table-wrap">
+        <table class="history-table" aria-label="Підтверджені ціни">
+          <thead><tr><th scope="col">План</th><th scope="col">Початок продовження (UTC)</th><th scope="col">Ціна</th><th scope="col">Коефіцієнт</th></tr></thead>
+          <tbody>
+            {% for saved in result.recent_renewals %}
+            <tr>
+              <th scope="row">{{ tier_labels[saved.tier] }}</th><td>{{ utc_date(saved.period_end) }}</td>
+              <td>{{ money(saved.breakdown.price_minor) }}</td><td>{{ decimal_text(saved.breakdown.coefficient, 4) }}</td>
+            </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </section>
+  {% endif %}
+{% endblock %}

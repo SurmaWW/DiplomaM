@@ -1,0 +1,25 @@
+<!doctype html>
+<html lang="uk">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>{% block title %}{% endblock %} · Відеоплатформа</title>
+    <link rel="stylesheet" href="{{ url_for('assets', path='styles.css') }}">
+    <link rel="stylesheet" href="{{ url_for('assets', path='catalog.css') }}">
+    {% block head %}{% endblock %}
+  </head>
+  <body>
+    <header class="site-header">
+      <nav class="site-nav" aria-label="Головна навігація">
+        <a class="site-title" href="{{ url_for('home') }}">AdaptTariff</a>
+        <a href="{{ url_for('catalog_page') }}"{% if request.url.path == '/catalog' %} aria-current="page"{% endif %}>Каталог</a>
+        <a href="{{ url_for('pricing_scenarios') }}"{% if request.url.path == '/scenarios' %} aria-current="page"{% endif %}>Сценарії</a>
+        <a href="{{ url_for('profile_page') }}"{% if request.url.path == '/account' %} aria-current="page"{% endif %}>Мій профіль</a>
+        <a href="{{ url_for('swagger_ui_html') }}">Документація API</a>
+      </nav>
+    </header>
+    <main class="catalog-main">
+      {% block content %}{% endblock %}
+    </main>
+  </body>
+</html>

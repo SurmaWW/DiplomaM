@@ -1,0 +1,97 @@
+{% extends 'catalog_base.html' %}
+{% block title %}Каталог відео{% endblock %}
+{% block content %}
+  <h1>Каталог відео</h1>
+  <form class="catalog-filters" method="get" action="{{ url_for('catalog_page') }}" aria-label="Пошук у каталозі">
+    <div class="filter-field">
+      <label for="search">Назва або опис</label>
+      <input id="search" type="search" name="q" value="{{ filters.q }}" maxlength="100">
+    </div>
+    <div class="filter-field">
+      <label for="genre">Жанр</label>
+      <select id="genre" name="genre">
+        <option value="">Усі жанри</option>
+        {% for genre in genres %}
+          <option value="{{ genre.slug }}"{% if genre.slug == filters.genre %} selected{% endif %}>{{ genre.name }}</option>
+        {% endfor %}
+      </select>
+    </div>
+    <div class="filter-field">
+      <label for="tier">Рівень доступу</label>
+      <select id="tier" name="tier">
+        <option value="">Усі рівні</option>
+        {% for value, label in tier_labels.items() %}
+          <option value="{{ value }}"{% if value == filters.tier %} selected{% endif %}>{{ label }}</option>
+        {% endfor %}
+      </select>
+    </div>
+    <input type="hidden" name="page_size" value="{{ filters.page_size }}">
+    <button class="search-button" type="submit">Знайти</button>
+  </form>
+
+  <div class="result-summary">
+    <h2>{{ 'Результати пошуку' if filters.q or filters.genre or filters.tier else 'Усі відео' }}</h2>
+    <p><strong>{{ result.total }}</strong> відео</p>
+    {% if filters.q or filters.genre or filters.tier %}
+      <a href="{{ url_for('catalog_page') }}">Очистити фільтри</a>
+    {% endif %}
+  </div>
+
+  {% if result['items'] %}
+    <ul class="catalog-list">
+      {% for video in result['items'] %}
+        <li class="catalog-list-item">
+          <article class="catalog-entry">
+            <p class="video-meta">{{ video.release_year }} <span aria-hidden="true">·</span> {{ (video.duration_seconds + 59) // 60 }} хв</p>
+            <h3 class="video-title"><a href="{{ url_for('video_page', slug=video.slug) }}">{{ video.title }}</a></h3>
+            <p class="video-description">{{ video.description }}</p>
+            <div class="video-footer">
+              {% if video.genres %}
+                <ul class="video-genres" aria-label="Жанри">
+                  {% for genre in video.genres %}
+                    <li><a href="{{ request.url.include_query_params(genre=genre.slug, page=1) }}">{{ genre.name }}</a></li>
+                  {% endfor %}
+                </ul>
+              {% endif %}
+              <span class="tier-tag" data-tier="{{ video.access_tier }}">{{ tier_labels[video.access_tier] }}</span>
+            </div>
+          </article>
+        </li>
+      {% endfor %}
+    </ul>
+  {% elif result.total %}
+    <p class="catalog-empty">На цій сторінці результатів немає.</p>
+  {% else %}
+    <p class="catalog-empty">Відео за цими умовами не знайдено.</p>
+  {% endif %}
+
+  {% if previous_url or next_url %}
+    <nav class="pagination" aria-label="Сторінки каталогу">
+      {% if previous_url %}<a href="{{ previous_url }}" rel="prev">Попередня</a>{% endif %}
+      {% if filters.page <= page_count %}<span>Сторінка {{ filters.page }} з {{ page_count }}</span>{% endif %}
+      {% if next_url %}<a href="{{ next_url }}" rel="next">Наступна</a>{% endif %}
+    </nav>
+  {% endif %}
+
+  {% if recommendations and recommendations['items'] %}
+    <section class="catalog-recommendations" aria-labelledby="recommendation-heading" data-recommendation-mode="{{ recommendations.mode }}">
+      <h2 id="recommendation-heading">{{ {'personalized': 'Для тебе', 'popular': 'Популярне серед глядачів', 'recent': 'Нові відео'}[recommendations.mode] }}</h2>
+      <ul class="recommendation-list">
+        {% for item in recommendations['items'] %}
+          <li class="recommendation-item">
+            <h3 class="video-title"><a href="{{ url_for('video_page', slug=item.video.slug) }}">{{ item.video.title }}</a></h3>
+            {% if item.reason != 'popular' %}
+              <p class="recommendation-reason">
+                {% if item.reason == 'hybrid' %}Спільні перегляди й жанри з твоєї історії
+                {% elif item.reason == 'genre' %}Жанри з твоєї історії · {{ item.matched_genres | join(', ') }}
+                {% elif item.reason == 'co_watch' %}Глядачі зі схожими переглядами обирали це відео
+                {% else %}{{ item.video.release_year }}{% endif %}
+              </p>
+            {% endif %}
+            <span class="tier-tag" data-tier="{{ item.video.access_tier }}">{{ tier_labels[item.video.access_tier] }}</span>
+          </li>
+        {% endfor %}
+      </ul>
+    </section>
+  {% endif %}
+{% endblock %}

@@ -1,0 +1,50 @@
+{% extends 'catalog_base.html' %}
+{% block title %}{{ video.title if video else 'Відео не знайдено' }}{% endblock %}
+{% block content %}
+  <a class="back-link" href="{{ url_for('catalog_page') }}">До каталогу</a>
+  {% if video %}
+    <article class="video-detail">
+      <h1>{{ video.title }}</h1>
+      <p class="detail-description">{{ video.description }}</p>
+      <dl class="video-facts">
+        <div><dt>Рік випуску</dt><dd>{{ video.release_year }}</dd></div>
+        <div><dt>Тривалість</dt><dd>{{ (video.duration_seconds + 59) // 60 }} хв</dd></div>
+        <div><dt>Рівень доступу</dt><dd>{{ tier_labels[video.access_tier] }}</dd></div>
+        {% if video.genres %}
+          <div>
+            <dt>Жанри</dt>
+            <dd class="detail-genres">
+              {% for genre in video.genres %}
+                <a href="{{ url_for('catalog_page').include_query_params(genre=genre.slug) }}">{{ genre.name }}</a>
+              {% endfor %}
+            </dd>
+          </div>
+        {% endif %}
+      </dl>
+      {% if can_play %}
+        <section class="playback" aria-labelledby="playback-title">
+          <h2 id="playback-title">Демонстраційний ролик</h2>
+          <video controls playsinline preload="metadata" aria-label="Демонстраційний ролик"
+            {% if account %}data-watch-slug="{{ video.slug }}" data-watch-account="{{ account.id }}"
+            data-watch-endpoint="{{ url_for('watch_history_api').path }}/sessions/"{% endif %}>
+            <source src="{{ url_for('video_playback', slug=video.slug) }}" type="video/mp4">
+            Браузер не підтримує відтворення відео.
+          </video>
+          {% if account %}<script src="{{ url_for('assets', path='watch.js') }}" defer></script>{% endif %}
+        </section>
+      {% elif has_demo %}
+        <section class="playback" aria-labelledby="playback-title">
+          <h2 id="playback-title">Доступ до відео</h2>
+          <p>Потрібний рівень доступу — {{ tier_labels[video.access_tier] }}.</p>
+          {% if account %}
+            <a href="{{ url_for('profile_page') }}">Переглянути свій план</a>
+          {% else %}
+            <a href="{{ url_for('login_page') }}">Увійти до профілю</a>
+          {% endif %}
+        </section>
+      {% endif %}
+    </article>
+  {% else %}
+    <h1>Відео не знайдено</h1>
+  {% endif %}
+{% endblock %}

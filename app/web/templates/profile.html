@@ -1,0 +1,39 @@
+{% extends 'catalog_base.html' %}
+{% block title %}Мій профіль{% endblock %}
+{% block content %}
+  <h1>Мій профіль</h1>
+  <dl class="video-facts profile-facts">
+    <div><dt>Електронна пошта</dt><dd>{{ account.email }}</dd></div>
+    <div><dt>Поточний план</dt><dd>{{ tier_labels[account.tier] }}</dd></div>
+    {% if expires_on %}
+      <div><dt>Діє до</dt><dd><time datetime="{{ expires_on.isoformat() }}">{{ expires_on.strftime('%d.%m.%Y %H:%M') }} UTC</time></dd></div>
+    {% endif %}
+  </dl>
+  {% if demo_plans %}
+    <section class="account-panel" aria-labelledby="demo-plan-title">
+      <h2 id="demo-plan-title">Тестова підписка</h2>
+      <p>Обери план для перевірки доступу. Базовий і преміум-план діють 30 днів без оплати.</p>
+      <form class="account-form" method="post" action="{{ url_for('demo_plan') }}">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+        <div class="filter-field">
+          <label for="tier">Рівень доступу</label>
+          <select id="tier" name="tier">
+            {% for tier, label in tier_labels.items() %}
+              <option value="{{ tier }}"{% if tier == account.tier %} selected{% endif %}>{{ label }}</option>
+            {% endfor %}
+          </select>
+        </div>
+        <button class="search-button" type="submit">Застосувати тестовий план</button>
+      </form>
+    </section>
+  {% endif %}
+  <div class="profile-actions">
+    <a href="{{ url_for('catalog_page') }}">Перейти до каталогу</a>
+    <a href="{{ url_for('history_page') }}">Історія переглядів</a>
+    <a href="{{ url_for('pricing_page') }}">Ціна продовження</a>
+    <form method="post" action="{{ url_for('logout') }}">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+      <button type="submit">Вийти</button>
+    </form>
+  </div>
+{% endblock %}

@@ -1,0 +1,34 @@
+<!doctype html>
+<html lang="uk">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Відеоплатформа</title>
+    <link rel="stylesheet" href="assets/styles.css">
+    <script src="assets/status.js" defer></script>
+  </head>
+  <body>
+    <main>
+      <header>
+        <h1>AdaptTariff</h1>
+        <p>Перегляньте каталог або перевірте, як змінюється ціна підписки за різних сценаріїв перегляду.</p>
+        <nav class="actions landing-nav" aria-label="Розділи сайту">
+          <a class="landing-primary" href="catalog">Каталог відео</a>
+          <a href="scenarios">Сценарії ціноутворення</a>
+          <a href="account">Мій профіль</a>
+        </nav>
+      </header>
+      <details class="landing-status">
+        <summary>Стан сервера</summary>
+        <p class="status" id="api-status" role="status">Перевіряємо доступність API…</p>
+        <div class="actions">
+          <button id="refresh-status" type="button">Перевірити ще раз</button>
+          <a href="docs">Документація API</a>
+          <a href="api/v1/health">Відповідь API</a>
+        </div>
+        <noscript><p>Для автоматичної перевірки стану потрібен JavaScript.</p></noscript>
+      </details>
+    </main>
+  </body>
+</html>
+

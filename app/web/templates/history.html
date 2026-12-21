@@ -1,0 +1,46 @@
+{% extends 'catalog_base.html' %}
+{% block title %}Історія переглядів{% endblock %}
+{% macro duration(ms) -%}
+  {%- if ms >= 60000 -%}{{ ms // 60000 }} хв {{ (ms // 1000) % 60 }} с
+  {%- else -%}{{ ('%.1f' | format(ms / 1000)) | replace('.', ',') }} с{%- endif -%}
+{%- endmacro %}
+{% block content %}
+  <a class="back-link" href="{{ url_for('profile_page') }}">До профілю</a>
+  <h1>Історія переглядів</h1>
+  <p>Останні 30 днів</p>
+  <dl class="video-facts profile-facts">
+    <div><dt>Сеанси перегляду</dt><dd>{{ metrics.sessions }}</dd></div>
+    <div><dt>Час відтворення</dt><dd>{{ duration(metrics.watched_ms) }}</dd></div>
+    <div><dt>Буферизація</dt><dd>{{ ('%.1f' | format(metrics.buffering_fraction * 100)) | replace('.', ',') }} %</dd></div>
+    <div><dt>Перегляд преміум-відео</dt><dd>{{ ('%.1f' | format(metrics.premium_watch_fraction * 100)) | replace('.', ',') }} %</dd></div>
+    <div><dt>Середній бітрейт відео</dt><dd>{% if metrics.average_video_bitrate_bps is not none %}{{ ('%.1f' | format(metrics.average_video_bitrate_bps / 1000)) | replace('.', ',') }} кбіт/с{% else %}—{% endif %}</dd></div>
+  </dl>
+  {% if rows %}
+    <div class="history-table-wrap">
+      <table class="history-table" aria-label="Сеанси перегляду">
+        <thead><tr><th scope="col">Відео</th><th scope="col">Початок запису (UTC)</th><th scope="col">Відтворення</th><th scope="col">Буферизація</th></tr></thead>
+        <tbody>
+          {% for item, started_at in rows %}
+            <tr>
+              <th scope="row"><a href="{{ url_for('video_page', slug=item.video_slug) }}">{{ item.title }}</a></th>
+              <td><time datetime="{{ started_at.isoformat() }}">{{ started_at.strftime('%d.%m.%Y %H:%M') }}</time></td>
+              <td>{{ duration(item.watched_ms) }}</td>
+              <td>{{ duration(item.stalled_ms) }}</td>
+            </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  {% elif metrics.sessions %}
+    <p class="catalog-empty">На цій сторінці переглядів немає.</p>
+  {% else %}
+    <p class="catalog-empty">Історія з’явиться після першого перегляду.</p>
+    <a href="{{ url_for('catalog_page') }}">Перейти до каталогу</a>
+  {% endif %}
+  {% if previous_url or next_url %}
+    <nav class="pagination" aria-label="Сторінки історії">
+      {% if previous_url %}<a href="{{ previous_url }}" rel="prev">Новіші перегляди</a>{% endif %}
+      {% if next_url %}<a href="{{ next_url }}" rel="next">Старіші перегляди</a>{% endif %}
+    </nav>
+  {% endif %}
+{% endblock %}

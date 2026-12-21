@@ -1,0 +1,28 @@
+{% extends 'catalog_base.html' %}
+{% set heading = 'Реєстрація' if register_mode else 'Вхід' %}
+{% block title %}{{ heading }}{% endblock %}
+{% block content %}
+  <div class="account-panel">
+    <h1>{{ heading }}</h1>
+    <form class="account-form" method="post" action="{{ url_for('register_account' if register_mode else 'login') }}">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+      {% if error %}<p class="form-error" role="alert">{{ error }}</p>{% endif %}
+      <div class="filter-field">
+        <label for="email">Електронна пошта</label>
+        <input id="email" name="email" type="email" autocomplete="email" maxlength="254" value="{{ email | default('') }}" required>
+      </div>
+      <div class="filter-field">
+        <label for="password">Пароль</label>
+        <input id="password" name="password" type="password" maxlength="128" autocomplete="{{ 'new-password' if register_mode else 'current-password' }}"
+          {% if register_mode %}minlength="12" aria-describedby="password-help"{% endif %} required>
+        {% if register_mode %}<small id="password-help">Від 12 до 128 символів.</small>{% endif %}
+      </div>
+      <button class="search-button" type="submit">{{ 'Створити обліковий запис' if register_mode else 'Увійти' }}</button>
+    </form>
+    {% if register_mode %}
+      <p>Вже є обліковий запис? <a href="{{ url_for('login_page') }}">Увійти</a></p>
+    {% else %}
+      <p><a href="{{ url_for('register_page') }}">Створити обліковий запис</a></p>
+    {% endif %}
+  </div>
+{% endblock %}

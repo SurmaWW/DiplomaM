@@ -1,0 +1,172 @@
+{% extends 'catalog_base.html' %}
+{% block title %}Сценарії ціноутворення{% endblock %}
+{% block head %}
+  <link rel="stylesheet" href="{{ url_for('assets', path='scenarios.css') }}">
+  <script src="{{ url_for('assets', path='scenarios.js') }}" defer></script>
+{% endblock %}
+{% macro parameter_input(key, field) -%}
+  {% set _, label, scale, minimum, maximum = field %}
+  <div class="filter-field">
+    <label for="{{ key }}">{{ label }}{% if scale == 100 %}, %{% endif %}</label>
+    <input id="{{ key }}" name="{{ key }}" type="number" min="{{ minimum }}" max="{{ maximum }}"
+      step="1" value="{{ parameter_values[key] }}" data-scenario-parameter required>
+  </div>
+{%- endmacro %}
+{% block content %}
+  <header class="scenario-header">
+    <h1>Сценарії ціноутворення</h1>
+    <p>Порівняй ціни за шість періодів і перевір, як на них впливають перегляди та параметри моделі.</p>
+  </header>
+
+  <div class="scenario-layout">
+    <aside class="scenario-panel" aria-labelledby="scenario-inputs">
+      <h2 id="scenario-inputs">Вхідні дані</h2>
+      <form id="scenario-preset" class="scenario-form" method="get" action="{{ url_for('pricing_scenarios') }}">
+        {% for key, value in parameter_values.items() %}
+          <input type="hidden" name="{{ key }}" value="{{ value }}">
+        {% endfor %}
+        <div class="filter-field">
+          <label for="scenario">Сценарій</label>
+          <select id="scenario" name="scenario">
+            {% for key, preset in scenarios.items() %}
+              <option value="{{ key }}"{% if key == query.scenario %} selected{% endif %}>{{ preset.name }}</option>
+            {% endfor %}
+          </select>
+        </div>
+        <div class="scenario-form-row">
+          <div class="filter-field">
+            <label for="plan">План</label>
+            <select id="plan" name="plan">
+              {% for tier, price in prices.items() %}
+                <option value="{{ tier }}"{% if tier == query.plan %} selected{% endif %}>{{ tier_labels[tier] }}</option>
+              {% endfor %}
+            </select>
+          </div>
+          <div class="filter-field">
+            <label for="period">Період</label>
+            <select id="period" name="period">
+              {% for number in range(1, scenario.periods | length + 1) %}
+                <option value="{{ number }}"{% if number == query.period %} selected{% endif %}>{{ number }}</option>
+              {% endfor %}
+            </select>
+          </div>
+        </div>
+        <button type="submit">Завантажити умови</button>
+      </form>
+
+      <form id="scenario-edit" class="scenario-form scenario-edit" method="get" action="{{ url_for('pricing_scenarios') }}">
+        <input type="hidden" name="scenario" value="{{ query.scenario }}">
+        <input type="hidden" name="plan" value="{{ query.plan }}">
+        <input type="hidden" name="period" value="{{ query.period }}">
+        <h3>Показники періоду {{ query.period }}</h3>
+        <p role="alert" id="scenario-observation-error" class="form-error scenario-feedback"{% if not error %} hidden{% endif %}>{% if error %}{{ error }} Показано розрахунок за готовим сценарієм.{% endif %}</p>
+        <div class="scenario-observations">
+          {% for key, label, maximum in (
+              ('watch_minutes', 'Час перегляду, хв', minutes_limit),
+              ('sessions', 'Кількість сеансів', minutes_limit),
+              ('video_bitrate_kbps', 'Бітрейт, кбіт/с', 50000),
+              ('stall_minutes', 'Буферизація, хв', minutes_limit),
+              ('premium_minutes', 'Преміум-перегляд, хв', minutes_limit),
+          ) %}
+            <div class="filter-field">
+              <label for="{{ key }}">{{ label }}</label>
+              <input id="{{ key }}" name="{{ key }}" type="number" min="0" max="{{ maximum }}" step="1" value="{{ form | attr(key) }}" required{% if key == 'premium_minutes' and query.plan == 'basic' %} readonly{% endif %}>
+            </div>
+          {% endfor %}
+        </div>
+        <details class="scenario-settings" open>
+          <summary>Параметри моделі</summary>
+          <fieldset class="scenario-parameters">
+            <legend>Коефіцієнт ціни</legend>
+            {% for key, field in model_fields.items() %}{{ parameter_input(key, field) }}{% endfor %}
+          </fieldset>
+          <fieldset class="scenario-parameters" aria-describedby="scenario-weight-help">
+            <legend>Ваги показників</legend>
+            {% for key, field in weight_fields.items() %}{{ parameter_input(key, field) }}{% endfor %}
+            <p id="scenario-weight-help" class="scenario-help">Сума ваг має дорівнювати 100%.</p>
+            <p id="scenario-weight-error" role="alert" class="form-error scenario-feedback"{% if not weight_error %} hidden{% endif %}>{{ weight_error or '' }}</p>
+          </fieldset>
+        </details>
+        <button class="search-button" type="submit">Перерахувати</button>
+        <p id="scenario-live" class="scenario-sr" role="status"></p>
+        <p id="scenario-request-error" class="form-error scenario-feedback" role="alert" hidden>Не вдалося оновити ціну. Натисни «Перерахувати», щоб спробувати ще раз.</p>
+        <a id="scenario-reset" href="{{ reset_url }}"{% if not changed and not error %} hidden{% endif %}>Відновити вхідні дані періоду</a>
+      </form>
+    </aside>
+
+    <div class="scenario-results">
+      <section class="scenario-panel scenario-comparison" aria-labelledby="scenario-title">
+        <h2 id="scenario-title">{{ scenario.name }}</h2>
+        <p class="scenario-caption">{{ tier_labels[query.plan] }}. Базова ціна {{ money(base) }} за {{ days }} днів.{% if changed %} Вхідні дані періоду {{ query.period }} змінено.{% endif %}</p>
+        <noscript><p>Ціни всіх моделей наведено в таблиці нижче.</p></noscript>
+        <figure class="scenario-figure" hidden>
+          <canvas id="scenario-chart" role="img" aria-label="Ціни моделей за шість періодів. Точні значення наведено в таблиці." data-period="{{ query.period }}"></canvas>
+          <figcaption class="scenario-legend">
+            {% for key, label in labels.items() %}
+              <span><i class="scenario-line {{ key }}" aria-hidden="true"></i>{{ label }}</span>
+            {% endfor %}
+          </figcaption>
+        </figure>
+        <script id="scenario-chart-data" type="application/json">{{ chart | tojson }}</script>
+        <dl class="scenario-totals">
+          {% for key, label in labels.items() %}
+            <div class="{{ key }}"><dt>{{ label }}</dt><dd>{{ money(selected[key].price_minor) }}</dd></div>
+          {% endfor %}
+        </dl>
+        {% if changed %}
+          <p class="scenario-caption scenario-delta">Початкова ціна цього періоду {{ money(original_price) }}.
+            {% if scenario_delta %}Зміна <strong>{{ '−' if scenario_delta < 0 else '+' }}{{ money(scenario_delta | abs) }}</strong>.
+            {% else %}Після перерахунку ціна збігається з початковою.{% endif %}
+          </p>
+        {% endif %}
+        {% if parameter_changes %}
+          <section class="scenario-variant" aria-labelledby="scenario-variant-title">
+            <h3 id="scenario-variant-title">Власні параметри</h3>
+            <table class="scenario-parameter-table">
+              <thead><tr><th scope="col">Параметр</th><th scope="col">Початкове</th><th scope="col">Задане</th></tr></thead>
+              <tbody>
+                {% for label, initial, value, suffix in parameter_changes %}
+                  <tr><th scope="row">{{ label }}</th><td>{{ initial }}{{ suffix }}</td><td>{{ value }}{{ suffix }}</td></tr>
+                {% endfor %}
+              </tbody>
+            </table>
+          </section>
+        {% endif %}
+      </section>
+
+      <section class="scenario-panel scenario-table-panel" aria-labelledby="scenario-table-title">
+        <h2 id="scenario-table-title">Ціни за періодами, грн</h2>
+        {% set columns = {'fixed': 'Фіксована', 'raw': 'Початкова', 'full': 'Повна', 'comparison': 'Власна'} %}
+        {% set short_columns = {'fixed': 'Фікс.', 'raw': 'Почат.'} %}
+        <div class="history-table-wrap">
+          <table class="history-table scenario-table" aria-label="Ціни за періодами, гривні">
+            <thead>
+              <tr>
+                <th scope="col">Період</th>
+                {% for key, label in labels.items() %}
+                  <th scope="col" aria-label="{{ label }}">
+                    {% if key in short_columns %}
+                      <span class="scenario-column-full">{{ columns[key] }}</span>
+                      <span class="scenario-column-short">{{ short_columns[key] }}</span>
+                    {% else %}{{ columns[key] }}{% endif %}
+                  </th>
+                {% endfor %}
+              </tr>
+            </thead>
+            <tbody>
+              {% for number in range(1, scenario.periods | length + 1) %}
+                <tr{% if number == query.period %} class="scenario-selected"{% endif %}>
+                  <th scope="row">{{ number }}{% if number == query.period %} <span class="scenario-sr">(обрано)</span>{% endif %}</th>
+                  {% for key in labels %}<td>{{ money(runs[key][number - 1].price_minor, currency=False) }}</td>{% endfor %}
+                </tr>
+              {% endfor %}
+            </tbody>
+            <tfoot><tr><th scope="row" aria-label="Найбільша зміна коефіцієнта">Макс. зміна</th>
+              {% for key in labels %}<td>{{ decimal_text(max_change[key] * 100) }}%</td>{% endfor %}
+            </tr></tfoot>
+          </table>
+        </div>
+      </section>
+    </div>
+  </div>
+{% endblock %}
